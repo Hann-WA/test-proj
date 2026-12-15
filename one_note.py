@@ -5,9 +5,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")                     # save charts to files, no pop-up window
-import matplotlib.pyplot as plt
 
 import config as C
 from black_scholes import bs_put
@@ -97,15 +94,6 @@ if __name__ == "__main__":
         print(f"{k:>16}: {v}")
     life.to_csv(C.OUT_DIR / "one_note.csv")
 
-    # small picture: price vs strike, hedge shares, cumulative P&L
-    fig, ax = plt.subplots(3, 1, figsize=(9, 8), sharex=True)
-    ax[0].plot(life.index, life["Close"], label="Close")
-    ax[0].axhline(s["K"], color="red", ls="--", label="Strike")
-    ax[0].legend(); ax[0].set_title("One Bull ELN: price, hedge, P&L")
-    ax[1].step(life.index, life["Shares"], where="post", color="green")
-    ax[1].set_ylabel("Hedge shares")
-    ax[2].plot(life.index, life["CumPnL"], label="Hedged")
-    ax[2].plot(life.index, life["CumNoHedge"], label="No hedge", ls="--")
-    ax[2].axhline(0, color="grey", lw=0.8); ax[2].legend(); ax[2].set_ylabel("THB")
-    fig.tight_layout(); fig.savefig(C.OUT_DIR / "one_note.png", dpi=120)
-    print("\nSaved output/one_note.csv and output/one_note.png")
+    from svg_charts import one_note_chart
+    one_note_chart(C.OUT_DIR / "charts" / "one_note.svg", life, s["K"])
+    print("\nSaved output/one_note.csv and output/charts/one_note.svg")

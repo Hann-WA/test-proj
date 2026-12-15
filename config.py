@@ -33,3 +33,6 @@ LOOKBACKS_M = [2, 3, 6, 12]           # "notes we sold in the last X months"
 
 OUT_DIR = Path("output")              # all results go here
 OUT_DIR.mkdir(exist_ok=True)
+(OUT_DIR / "tables").mkdir(exist_ok=True)
+(OUT_DIR / "charts").mkdir(exist_ok=True)
+
