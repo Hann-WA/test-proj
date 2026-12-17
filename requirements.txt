@@ -1,0 +1,9 @@
+# Libraries for the Bull ELN backtest.
+# Install with:  python -m pip install -r requirements.txt
+numpy
+pandas
+scipy
+openpyxl      # read / write .xlsx files
+matplotlib    # PNG charts (optional: if blocked, svg_charts.py is used instead)
+seaborn       # nicer chart style (optional)
+pytest        # optional: run  python -m pytest checks.py

@@ -1,0 +1,12 @@
+# Python / venv
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Price files never go into git (the REAL INTC file must stay on the work laptop).
+# The placeholder can always be rebuilt with:  python make_placeholder_data.py
+data/*.xlsx
+data/*.csv
+
+# Results are rebuilt by run_all.py
+output/
