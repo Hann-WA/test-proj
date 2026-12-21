@@ -15,6 +15,16 @@ UF_MAX_B = 5.0     # the cap used in option B
 sheet = pd.read_excel("coupon_ki80.xlsx")   # change to your file name
 sheet.columns = sheet.columns.str.strip()
 
+# give every row its own ID (the same ticker can appear twice, e.g. TEAM US)
+sheet["Row ID"] = range(1, len(sheet) + 1)
+
+# rows without a numeric coupon (e.g. "Parameter Out of Range") cannot be used
+sheet["Coupon (p.a.)"] = pd.to_numeric(sheet["Coupon (p.a.)"], errors="coerce")
+skipped = sheet[sheet["Coupon (p.a.)"].isna() | sheet["Vol."].isna()]
+sheet = sheet.drop(skipped.index).reset_index(drop=True)
+if len(skipped):
+    print("Skipped (no coupon or vol):", ", ".join(skipped["BBG Code 1"].astype(str)))
+
 # ---------- Step 2: premium = coupon for the note's life + UF ----------
 sheet["Premium"] = sheet["Coupon (p.a.)"] * sheet["Months"] / 12 + sheet["UF"]
 
@@ -55,11 +65,11 @@ C = solve(sheet)
 left_out = []
 A = C.copy()
 while True:
-    stuck = A[A["New UF"] <= UF_MIN + 1e-6]["BBG Code 1"].tolist()
+    stuck = A[A["New UF"] <= UF_MIN + 1e-6]["Row ID"].tolist()
     if not stuck:
         break
     left_out += stuck
-    A = solve(sheet[~sheet["BBG Code 1"].isin(left_out)])
+    A = solve(sheet[~sheet["Row ID"].isin(left_out)])
 
 # ---------- Option B: option C, but UF capped at UF_MAX_B ----------
 B = C.copy()
@@ -69,11 +79,11 @@ B["New coupon"] = (B["Premium"] - B["New UF"]) * 12 / B["Months"]
 B["Rule OK"] = B["New coupon"] >= B["New coupon"].cummax() - 1e-6
 
 # ---------- Step 6: put everything side by side ----------
-out = C[["BBG Code 1", "Vol.", "Coupon (p.a.)", "UF", "Premium"]].rename(
+out = C[["Row ID", "BBG Code 1", "Vol.", "Coupon (p.a.)", "UF", "Premium"]].rename(
     columns={"BBG Code 1": "Stock", "Coupon (p.a.)": "Coupon now", "UF": "UF now"})
-out = out.merge(A[["BBG Code 1", "New coupon", "New UF"]].rename(
-    columns={"BBG Code 1": "Stock", "New coupon": "A coupon", "New UF": "A UF"}), on="Stock", how="left")
-out["A status"] = np.where(out["Stock"].isin(left_out), "left out", "on menu")
+out = out.merge(A[["Row ID", "New coupon", "New UF"]].rename(
+    columns={"New coupon": "A coupon", "New UF": "A UF"}), on="Row ID", how="left")
+out["A status"] = np.where(out["Row ID"].isin(left_out), "left out", "on menu")
 out["B coupon"] = B["New coupon"].values
 out["B UF"] = B["New UF"].values
 out["B rule OK"] = B["Rule OK"].values
@@ -83,7 +93,8 @@ out = out.round(2)
 
 print(out.to_string(index=False))
 if left_out:
-    print("\nOption A leaves out:", ", ".join(left_out))
+    names = sheet.set_index("Row ID").loc[left_out, "BBG Code 1"].astype(str)
+    print("\nOption A leaves out:", ", ".join(names))
 
 with pd.ExcelWriter("optimal_uf.xlsx") as xw:
     out.to_excel(xw, sheet_name="Comparison", index=False)
