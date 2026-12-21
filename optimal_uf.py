@@ -12,7 +12,7 @@ UF_MIN = -1.0      # supervisor: UF can go down to -1
 UF_MAX_B = 5.0     # the cap used in option B
 
 # ---------- Step 1: load the sheet ----------
-sheet = pd.read_excel("coupon_ki80.xlsx")   # change to your file name
+sheet = pd.read_excel("coupon.xlsx")   # change to your file name
 sheet.columns = sheet.columns.str.strip()
 
 # give every row its own ID (the same ticker can appear twice, e.g. TEAM US)
