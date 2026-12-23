@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 #  - green rings   = the coupon each US stock gets with its NEW UF (from new_uf_v1.xlsx)
 #                    coupon with new UF = (premium - new UF) x 12 / months
 # Bottom chart: the new UF itself by vol, with the min UF line
+# CLICK a blue dot, green ring or green dot to see its exact numbers. Click empty space to hide.
 BENCH_FILE = "benchmark.xlsx"     # change to your file name
 SHEET_FILE = "coupon.xlsx"   # change to your file name
 NEW_UF_FILE = "new_uf_final.xlsx"    # your output file: Stock, UF
@@ -68,10 +69,12 @@ ax.plot(xs, ladder_line - CCY_ADJ, color=ORANGE, lw=2, ls="--",
         label=f"Benchmark ladder minus {CCY_ADJ:g} (target coupon)")
 ax.scatter(bench["Vol."], bench["Coupon (p.a.)"], s=70, color=ORANGE,
            edgecolor="white", lw=2, zorder=3, label="Benchmark stocks (Thai)")
-ax.scatter(sheet["Vol."], sheet["Coupon (p.a.)"], s=60, color=BLUE,
-           edgecolor="white", lw=2, zorder=4, label="US stocks: coupon today")
-ax.scatter(sheet["Vol."], sheet["Coupon with new UF"], s=60, facecolor="white",
-           edgecolor=GREEN, lw=2, zorder=4, label="US stocks: coupon with new UF")
+blue_dots = ax.scatter(sheet["Vol."], sheet["Coupon (p.a.)"], s=60, color=BLUE,
+                       edgecolor="white", lw=2, zorder=4, label="US stocks: coupon today",
+                       picker=True, pickradius=6)
+green_rings = ax.scatter(sheet["Vol."], sheet["Coupon with new UF"], s=60, facecolor="white",
+                         edgecolor=GREEN, lw=2, zorder=5, label="US stocks: coupon with new UF",
+                         picker=True, pickradius=6)
 for _, r in sheet.dropna(subset=["New UF"]).iterrows():   # thin arrow: today -> new
     ax.annotate("", xy=(r["Vol."], r["Coupon with new UF"]), xytext=(r["Vol."], r["Coupon (p.a.)"]),
                 arrowprops=dict(arrowstyle="->", color="#9c9c9c", lw=1), zorder=2)
@@ -91,8 +94,8 @@ ax.legend(frameon=False, fontsize=9, loc="lower right")
 # ---------- bottom chart: new UF by vol ----------
 ax2.axhline(UF_MIN, color="#666666", lw=1.5, ls=":", label=f"Min UF {UF_MIN:g}")
 ax2.axhline(0, color="#cccccc", lw=1)
-ax2.scatter(sheet["Vol."], sheet["New UF"], s=60, color=GREEN, edgecolor="white", lw=2,
-            zorder=3, label="New UF")
+green_dots = ax2.scatter(sheet["Vol."], sheet["New UF"], s=60, color=GREEN, edgecolor="white",
+                         lw=2, zorder=3, label="New UF", picker=True, pickradius=6)
 if SHOW_NAMES:
     for _, r in sheet.dropna(subset=["New UF"]).iterrows():
         ax2.annotate(str(r["BBG Code 1"]).replace(" US", ""), (r["Vol."], r["New UF"]),
@@ -107,6 +110,57 @@ for side in ("top", "right"):
     ax2.spines[side].set_visible(False)
 ax2.legend(frameon=False, fontsize=9, loc="upper left")
 fig.tight_layout()
+
+# ---------- click a dot to see its exact numbers ----------
+def make_box(axis):
+    box = axis.annotate("", xy=(0, 0), xytext=(12, 12), textcoords="offset points", fontsize=9,
+                        bbox=dict(boxstyle="round", fc="white", ec="#9c9c9c"),
+                        arrowprops=dict(arrowstyle="-", color="#9c9c9c"), zorder=10)
+    box.set_visible(False)
+    return box
+
+boxes = {ax: make_box(ax), ax2: make_box(ax2)}
+
+def on_pick(event):
+    if event.mouseevent.button != 1:          # left click only
+        return
+    i = event.ind[0]                          # the first dot under the mouse
+    r = sheet.iloc[i]
+    name = r["BBG Code 1"]
+    if event.artist is blue_dots:
+        y = r["Coupon (p.a.)"]
+        text = f"{name}\nVol: {r['Vol.']:.2f}\nCoupon today: {y:.2f}\nUF today: {r['UF']:.2f}"
+    elif event.artist is green_rings:
+        y = r["Coupon with new UF"]
+        text = f"{name}\nVol: {r['Vol.']:.2f}\nCoupon with new UF: {y:.2f}\nNew UF: {r['New UF']:.2f}"
+    elif event.artist is green_dots:
+        y = r["New UF"]
+        text = f"{name}\nVol: {r['Vol.']:.2f}\nNew UF: {y:.2f}\nCoupon with new UF: {r['Coupon with new UF']:.2f}"
+    else:
+        return
+    for b in boxes.values():                  # only one box at a time
+        b.set_visible(False)
+    box = boxes[event.artist.axes]
+    box.xy = (r["Vol."], y)
+    box.set_text(text)
+    box.set_visible(True)
+    print(text.replace("\n", " | "))          # also print it in the terminal
+    fig.canvas.draw_idle()
+
+def on_click(event):                          # click on empty space hides the box
+    if event.inaxes is None:
+        return
+    for artist in (blue_dots, green_rings, green_dots):
+        hit, _ = artist.contains(event)
+        if hit:
+            return
+    for b in boxes.values():
+        b.set_visible(False)
+    fig.canvas.draw_idle()
+
+fig.canvas.mpl_connect("pick_event", on_pick)
+fig.canvas.mpl_connect("button_press_event", on_click)
+
 fig.savefig("vol_coupon_chart.png", dpi=150)
 print("Saved vol_coupon_chart.png")
 plt.show()
