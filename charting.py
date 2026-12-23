@@ -5,21 +5,19 @@ import matplotlib.pyplot as plt
 # Chart: Vol (x) vs Coupon p.a. (y)
 #  - blue dots   = US stocks from the coupon sheet (their coupon today)
 #  - orange dots = Thai benchmark stocks
-#  - orange line = benchmark ladder with equal division (the target coupon)
-#  - orange dashed = the same ladder minus the currency adjustment (6)
-#  - aqua dashed   = peer line: straight-line fit through the US stocks
-#  - blue rings    = the coupon each US stock gets with its NEW UF (from new_uf_v1.xlsx)
+#  - orange dashed = benchmark ladder (equal division) minus the currency adjustment (6)
+#  - green rings   = the coupon each US stock gets with its NEW UF (from new_uf_v1.xlsx)
 #                    coupon with new UF = (premium - new UF) x 12 / months
 # Bottom chart: the new UF itself by vol, with the min UF line
 BENCH_FILE = "benchmark.xlsx"     # change to your file name
 SHEET_FILE = "coupon.xlsx"   # change to your file name
-NEW_UF_FILE = "new_uf_v1.xlsx"    # your output file: Stock, UF
+NEW_UF_FILE = "new_uf_final.xlsx"    # your output file: Stock, UF
 UF_MIN = -2.0                     # min UF line on the bottom chart
 CCY_ADJ = 6.0                     # currency adjustment (coupon points p.a.)
 STEP = 1.0                        # equal division step
 SHOW_NAMES = True                 # write the ticker next to each US dot
 
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+BLUE, ORANGE, GREEN = "#257de0", "#f47230", "#008a17"
 
 # ---------- load ----------
 bench = pd.read_excel(BENCH_FILE)
@@ -63,24 +61,17 @@ x_max = max(sheet["Vol."].max(), vols[-1]) + 5
 xs = np.linspace(vols[0], x_max, 1500)
 ladder_line = np.array([target_coupon(v) for v in xs])
 
-# ---------- peer line (US stocks only) ----------
-slope, intercept = np.polyfit(sheet["Vol."], sheet["Coupon (p.a.)"], 1)
-
 # ---------- draw ----------
 fig, (ax, ax2) = plt.subplots(2, 1, figsize=(11, 11), sharex=True,
                               gridspec_kw={"height_ratios": [2, 1]})
-ax.plot(xs, ladder_line, color=ORANGE, lw=2, label="Benchmark ladder (target coupon)")
 ax.plot(xs, ladder_line - CCY_ADJ, color=ORANGE, lw=2, ls="--",
-        label=f"Ladder minus {CCY_ADJ:g} (currency)")
-px = np.linspace(sheet["Vol."].min(), sheet["Vol."].max(), 50)   # only where US data is
-ax.plot(px, intercept + slope * px, color=AQUA, lw=2, ls="--",
-        label=f"Peer line, US stocks (slope {slope:+.2f} per vol point)")
+        label=f"Benchmark ladder minus {CCY_ADJ:g} (target coupon)")
 ax.scatter(bench["Vol."], bench["Coupon (p.a.)"], s=70, color=ORANGE,
            edgecolor="white", lw=2, zorder=3, label="Benchmark stocks (Thai)")
 ax.scatter(sheet["Vol."], sheet["Coupon (p.a.)"], s=60, color=BLUE,
            edgecolor="white", lw=2, zorder=4, label="US stocks: coupon today")
 ax.scatter(sheet["Vol."], sheet["Coupon with new UF"], s=60, facecolor="white",
-           edgecolor=BLUE, lw=2, zorder=4, label="US stocks: coupon with new UF")
+           edgecolor=GREEN, lw=2, zorder=4, label="US stocks: coupon with new UF")
 for _, r in sheet.dropna(subset=["New UF"]).iterrows():   # thin arrow: today -> new
     ax.annotate("", xy=(r["Vol."], r["Coupon with new UF"]), xytext=(r["Vol."], r["Coupon (p.a.)"]),
                 arrowprops=dict(arrowstyle="->", color="#9c9c9c", lw=1), zorder=2)
@@ -100,7 +91,7 @@ ax.legend(frameon=False, fontsize=9, loc="lower right")
 # ---------- bottom chart: new UF by vol ----------
 ax2.axhline(UF_MIN, color="#666666", lw=1.5, ls=":", label=f"Min UF {UF_MIN:g}")
 ax2.axhline(0, color="#cccccc", lw=1)
-ax2.scatter(sheet["Vol."], sheet["New UF"], s=60, color=BLUE, edgecolor="white", lw=2,
+ax2.scatter(sheet["Vol."], sheet["New UF"], s=60, color=GREEN, edgecolor="white", lw=2,
             zorder=3, label="New UF")
 if SHOW_NAMES:
     for _, r in sheet.dropna(subset=["New UF"]).iterrows():
